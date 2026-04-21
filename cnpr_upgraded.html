@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ZED CABLE — Performance Hub</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c14; --surface: #0d1420; --card: #121b2e;
+    --border: #1e2d47; --border-bright: #2a3f60;
+    --accent: #3b82f6; --accent-dim: rgba(59,130,246,0.12); --accent-glow: rgba(59,130,246,0.25);
+    --success: #10b981; --success-dim: rgba(16,185,129,0.12);
+    --warn: #f59e0b; --warn-dim: rgba(245,158,11,0.12);
+    --danger: #ef4444; --danger-dim: rgba(239,68,68,0.12);
+    --text: #e2e8f0; --muted: #64748b; --subtle: #334155;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Syne', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; }
+
+  .sidebar { width: 240px; min-height: 100vh; background: var(--surface); border-right: 1px solid var(--border); padding: 2rem 1.5rem; display: flex; flex-direction: column; gap: 2.5rem; flex-shrink: 0; }
+  .logo-name { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.08em; color: var(--accent); text-transform: uppercase; }
+  .logo-sub { font-size: 0.7rem; color: var(--muted); letter-spacing: 0.15em; text-transform: uppercase; font-family: 'DM Mono', monospace; margin-top: 4px; }
+  .nav-label { font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; margin-bottom: 0.5rem; font-family: 'DM Mono', monospace; }
+  .nav-item { padding: 0.6rem 0.8rem; border-radius: 8px; font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--muted); transition: all 0.15s; display: flex; align-items: center; gap: 0.6rem; }
+  .nav-item:hover { background: var(--accent-dim); color: var(--text); }
+  .nav-item.active { background: var(--accent-dim); color: var(--accent); border-left: 2px solid var(--accent); }
+  .nav-item svg { width: 15px; height: 15px; flex-shrink: 0; }
+  .sidebar-stats { margin-top: auto; }
+  .stat-pill { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+  .stat-pill .val { font-size: 1.6rem; font-weight: 800; font-family: 'DM Mono', monospace; }
+  .stat-pill .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-top: 2px; }
+
+  .main { flex: 1; padding: 2.5rem; max-width: 1060px; overflow-y: auto; }
+  .page-header { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 2.5rem; }
+  .page-title { font-size: 2rem; font-weight: 800; }
+  .page-sub { font-size: 0.85rem; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .badge { font-size: 0.7rem; font-family: 'DM Mono', monospace; background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent-glow); padding: 4px 10px; border-radius: 100px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 1.5rem; margin-bottom: 1.5rem; transition: border-color 0.2s; }
+  .card:hover { border-color: var(--border-bright); }
+  .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .card-title { font-size: 0.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+
+  .input-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
+  .input-grp { display: flex; flex-direction: column; gap: 0.4rem; flex: 1; min-width: 140px; }
+  .input-grp label { font-size: 0.75rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; }
+  input[type=text], input[type=number], select, textarea {
+    background: var(--bg); border: 1px solid var(--border); color: var(--text);
+    padding: 0.65rem 0.9rem; border-radius: 8px; font-family: 'Syne', sans-serif;
+    font-size: 0.9rem; transition: border-color 0.2s; width: 100%; -webkit-appearance: none;
+  }
+  input[type=text]:focus, input[type=number]:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 80px; line-height: 1.5; }
+
+  .btn { border: none; padding: 0.65rem 1.2rem; border-radius: 8px; font-family: 'Syne', sans-serif; font-size: 0.85rem; font-weight: 700; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #2563eb; transform: translateY(-1px); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-success:hover { background: #059669; transform: translateY(-1px); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: var(--border-bright); }
+  .btn-danger { background: transparent; color: var(--danger); border: 1px solid var(--border); font-size: 0.8rem; padding: 0.4rem 0.8rem; }
+  .btn-danger:hover { background: var(--danger-dim); border-color: var(--danger); }
+  .btn-sm { padding: 0.45rem 0.9rem; font-size: 0.8rem; }
+  .btn:active { transform: scale(0.97); }
+
+  .emp-table { width: 100%; border-collapse: collapse; }
+  .emp-table th { text-align: left; font-size: 0.7rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em; padding: 0 1rem 0.75rem; border-bottom: 1px solid var(--border); }
+  .emp-table td { padding: 0.9rem 1rem; border-bottom: 1px solid var(--border); font-size: 0.9rem; vertical-align: middle; }
+  .emp-table tr:last-child td { border-bottom: none; }
+  .emp-table tr:hover td { background: rgba(255,255,255,0.02); }
+  .emp-table tr.active-row td { background: var(--accent-dim); }
+  .emp-table tr.active-row td:first-child { border-left: 3px solid var(--accent); padding-left: calc(1rem - 3px); }
+  .emp-name { font-weight: 700; display: flex; align-items: center; gap: 0.5rem; }
+  .emp-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--accent-dim); border: 1px solid var(--accent-glow); display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-weight: 700; color: var(--accent); font-family: 'DM Mono', monospace; flex-shrink: 0; }
+  .status-pill { font-size: 0.7rem; font-family: 'DM Mono', monospace; padding: 3px 8px; border-radius: 100px; display: inline-block; }
+  .status-active { background: var(--success-dim); color: var(--success); }
+  .status-none { background: var(--subtle); color: var(--muted); }
+  .status-warn { background: var(--warn-dim); color: var(--warn); }
+
+  #entrySection { display: none; }
+  .section-emp-name { color: var(--accent); }
+  .chart-area { height: 280px; margin-top: 1.5rem; position: relative; }
+
+  .metrics-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  .metric { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; }
+  .metric-val { font-size: 1.4rem; font-weight: 800; font-family: 'DM Mono', monospace; }
+  .metric-lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 2px; }
+  .metric-sub { font-size: 0.75rem; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .trend-up { color: var(--success); } .trend-down { color: var(--danger); } .trend-flat { color: var(--muted); }
+
+  .score-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.5rem; margin-top: 0.5rem; }
+  .score-cell { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 0.55rem 0.4rem; text-align: center; cursor: pointer; transition: all 0.15s; }
+  .score-cell:hover { border-color: var(--accent); background: var(--accent-dim); }
+  .score-cell.has-log { border-color: var(--border-bright); }
+  .score-cell.selected-month { border-color: var(--accent); background: var(--accent-dim); }
+  .score-cell .mo { font-size: 0.62rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; }
+  .score-cell .sc { font-size: 0.95rem; font-weight: 700; font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .score-cell .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); margin: 3px auto 0; }
+
+  /* LOG FORM */
+  .log-form { background: var(--surface); border: 1px solid var(--accent-glow); border-radius: 12px; padding: 1.5rem; margin-top: 1.25rem; }
+  .log-form-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; }
+  .log-form-title { font-size: 0.9rem; font-weight: 700; color: var(--accent); font-family: 'DM Mono', monospace; }
+  .log-fields { display: flex; flex-direction: column; gap: 1.1rem; }
+  .log-field { display: flex; flex-direction: column; gap: 0.4rem; }
+  .log-field label { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; display: flex; align-items: center; gap: 6px; }
+  .req-tag { background: var(--danger-dim); color: var(--danger); font-size: 0.6rem; padding: 1px 5px; border-radius: 4px; font-family: 'DM Mono', monospace; font-weight: 700; }
+  .score-inline { display: flex; gap: 0.75rem; align-items: flex-end; }
+  .score-inline input { max-width: 160px; }
+  .validation-msg { font-size: 0.78rem; color: var(--danger); font-family: 'DM Mono', monospace; display: none; padding: 0.5rem 0.75rem; background: var(--danger-dim); border-radius: 6px; border: 1px solid rgba(239,68,68,0.3); }
+  .log-actions { display: flex; gap: 0.75rem; margin-top: 0.25rem; }
+  .field-hint { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+
+  /* ACTIVITY LOG VIEWER */
+  .activity-log { margin-top: 1.5rem; }
+  .activity-log-title { font-size: 0.72rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 0.75rem; }
+  .log-entry { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.1rem 1.25rem; margin-bottom: 0.75rem; }
+  .log-entry:hover { border-color: var(--border-bright); }
+  .log-entry-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 1rem; }
+  .log-entry-month { font-size: 0.95rem; font-weight: 700; font-family: 'DM Mono', monospace; }
+  .log-entry-score { font-size: 1rem; font-weight: 800; font-family: 'DM Mono', monospace; }
+  .log-entry-date { font-size: 0.68rem; color: var(--muted); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .log-section { margin-bottom: 0.85rem; }
+  .log-section:last-child { margin-bottom: 0; }
+  .log-section-label { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; font-family: 'DM Mono', monospace; margin-bottom: 0.3rem; }
+  .log-section-content { font-size: 0.85rem; color: var(--text); line-height: 1.65; white-space: pre-wrap; }
+  .log-entry-actions { display: flex; gap: 0.4rem; flex-shrink: 0; margin-left: 1rem; }
+  .btn-icon { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.72rem; font-family: 'DM Mono', monospace; transition: all 0.15s; }
+  .btn-icon:hover { border-color: var(--danger); color: var(--danger); }
+  .btn-icon.edit:hover { border-color: var(--accent); color: var(--accent); }
+
+  .divider { border: none; border-top: 1px solid var(--border); margin: 1.5rem 0; }
+  .empty-state { text-align: center; padding: 2rem; color: var(--muted); }
+  .empty-state p { font-size: 0.85rem; }
+  .grid-hint { font-size: 0.7rem; color: var(--muted); font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; }
+
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .metrics-row { grid-template-columns: repeat(2, 1fr); }
+    .score-grid { grid-template-columns: repeat(4, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div>
+    <div class="logo-name">ZED CABLE</div>
+    <div class="logo-sub">Performance Hub</div>
+  </div>
+  <div>
+    <div class="nav-label">Analytics</div>
+    <div class="nav-item active">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      Employees
+    </div>
+  </div>
+  <div class="sidebar-stats">
+    <div class="stat-pill">
+      <div class="val" id="sidebar-count">0</div>
+      <div class="lbl">Registered Staff</div>
+    </div>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Monthly Review</h1>
+      <div class="page-sub" id="current-period"></div>
+    </div>
+    <span class="badge" id="year-badge">FY 2025</span>
+  </div>
+
+  <!-- REGISTER -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Register Employee</span></div>
+    <div class="input-row">
+      <div class="input-grp">
+        <label>Full Name</label>
+        <input type="text" id="empName" placeholder="e.g. Samuel Mwale">
+      </div>
+      <div class="input-grp">
+        <label>Department</label>
+        <input type="text" id="empDept" placeholder="e.g. IT Operations">
+      </div>
+      <div class="input-grp">
+        <label>Job Title</label>
+        <input type="text" id="empTitle" placeholder="e.g. Network Engineer">
+      </div>
+      <div class="input-grp" style="min-width:100px;max-width:120px;">
+        <label>Year</label>
+        <select id="empYear">
+          <option>2024</option><option selected>2025</option><option>2026</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="addEmployee()">Register</button>
+    </div>
+  </div>
+
+  <!-- PERFORMANCE LOG SECTION -->
+  <div class="card" id="entrySection">
+    <div class="card-header">
+      <span class="card-title">Performance Log — <span class="section-emp-name" id="activeName">—</span></span>
+      <div style="display:flex;gap:0.5rem;">
+        <button class="btn btn-ghost btn-sm" onclick="clearScores()">Clear All</button>
+        <button class="btn btn-ghost btn-sm" onclick="closeEntry()">Close</button>
+      </div>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric">
+        <div class="metric-lbl">Average Score</div>
+        <div class="metric-val" id="m-avg">—</div>
+        <div class="metric-sub" id="m-avg-sub">no data yet</div>
+      </div>
+      <div class="metric">
+        <div class="metric-lbl">Peak Month</div>
+        <div class="metric-val" id="m-peak">—</div>
+        <div class="metric-sub" id="m-peak-sub">highest recorded</div>
+      </div>
+      <div class="metric">
+        <div class="metric-lbl">Trend</div>
+        <div class="metric-val trend-flat" id="m-trend">—</div>
+        <div class="metric-sub" id="m-trend-sub">last 3 months</div>
+      </div>
+    </div>
+
+    <div class="grid-hint">Select a month to log activity — blue dot means a log exists</div>
+    <div class="score-grid" id="scoreGrid"></div>
+
+    <!-- LOG ENTRY FORM -->
+    <div class="log-form" id="logForm" style="display:none;">
+      <div class="log-form-header">
+        <span class="log-form-title" id="logFormTitle">Logging: —</span>
+        <button class="btn btn-ghost btn-sm" onclick="closeLogForm()">Cancel</button>
+      </div>
+      <div class="log-fields">
+
+        <div class="log-field">
+          <label>KPI Score (%) <span class="req-tag">Required</span></label>
+          <input type="number" id="monthScore" min="0" max="100" placeholder="Enter a score from 0 to 100" style="max-width:200px;">
+        </div>
+
+        <div class="log-field">
+          <label>Key Achievements This Month <span class="req-tag">Required</span></label>
+          <textarea id="fieldAchievements" placeholder="What did this employee accomplish? List major wins, milestones reached, projects completed, targets hit..."></textarea>
+          <div class="field-hint">Be specific. e.g. "Completed the Ndola fibre rollout 2 weeks ahead of schedule"</div>
+        </div>
+
+        <div class="log-field">
+          <label>Tasks & Deliverables Completed <span class="req-tag">Required</span></label>
+          <textarea id="fieldTasks" placeholder="List the specific tasks and deliverables completed this month..."></textarea>
+          <div class="field-hint">e.g. "Resolved 47 support tickets · Submitted monthly compliance report · Trained 3 new technicians"</div>
+        </div>
+
+        <div class="log-field">
+          <label>Challenges Faced <span style="font-size:0.65rem;color:var(--subtle);font-family:'DM Mono',monospace;">Optional</span></label>
+          <textarea id="fieldChallenges" style="min-height:65px;" placeholder="Any obstacles, blockers, or difficulties encountered this month?"></textarea>
+        </div>
+
+        <div class="log-field">
+          <label>Goals for Next Month <span style="font-size:0.65rem;color:var(--subtle);font-family:'DM Mono',monospace;">Optional</span></label>
+          <textarea id="fieldGoals" style="min-height:65px;" placeholder="What should this employee focus on or achieve in the coming month?"></textarea>
+        </div>
+
+        <div class="log-field">
+          <label>Supervisor Notes <span style="font-size:0.65rem;color:var(--subtle);font-family:'DM Mono',monospace;">Optional</span></label>
+          <textarea id="fieldNotes" style="min-height:60px;" placeholder="Additional observations, commendations, or concerns from the supervisor."></textarea>
+        </div>
+
+        <div id="validationMsg" class="validation-msg">Please complete all required fields: Score (0–100), Key Achievements, and Tasks Completed.</div>
+        <div class="log-actions">
+          <button class="btn btn-success" onclick="saveMonthlyData()">Save Log Entry</button>
+          <button class="btn btn-ghost" onclick="closeLogForm()">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="chart-area">
+      <canvas id="performanceChart"></canvas>
+    </div>
+
+    <hr class="divider">
+    <div class="activity-log">
+      <div class="activity-log-title">Activity Log History</div>
+      <div id="activityLogList"></div>
+    </div>
+  </div>
+
+  <!-- DIRECTORY -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Employee Directory</span>
+      <span class="badge" id="emp-count-badge">0 members</span>
+    </div>
+    <div id="directoryContent">
+      <div class="empty-state"><p>No employees registered yet. Add one above to get started.</p></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHS_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+let employees = JSON.parse(localStorage.getItem('zedcable_v5') || '[]');
+let selectedIndex = null;
+let activeMonth = null;
+let myChart = null;
+
+function save() { localStorage.setItem('zedcable_v5', JSON.stringify(employees)); }
+function getInitials(n) { return n.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase(); }
+function getScoreColor(s) {
+  if (!s) return 'var(--muted)';
+  if (s >= 80) return 'var(--success)';
+  if (s >= 60) return 'var(--warn)';
+  return 'var(--danger)';
+}
+function escHtml(str) {
+  return String(str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function addEmployee() {
+  const name = document.getElementById('empName').value.trim();
+  const dept = document.getElementById('empDept').value.trim();
+  const title = document.getElementById('empTitle').value.trim();
+  const year = document.getElementById('empYear').value;
+  if (!name || !dept || !title) return alert('Please fill in Full Name, Department, and Job Title.');
+  employees.push({ name, dept, title, year, scores: new Array(12).fill(0), logs: {} });
+  save(); renderDirectory();
+  document.getElementById('empName').value = '';
+  document.getElementById('empDept').value = '';
+  document.getElementById('empTitle').value = '';
+}
+
+function selectEmployee(index) {
+  selectedIndex = index;
+  activeMonth = null;
+  const emp = employees[index];
+  document.getElementById('entrySection').style.display = 'block';
+  document.getElementById('activeName').innerText = emp.name + ' (' + emp.year + ')';
+  document.getElementById('logForm').style.display = 'none';
+  updateMetrics(emp.scores);
+  updateChart(emp.scores);
+  updateScoreGrid(emp.scores, emp.logs);
+  renderActivityLog(emp.logs, emp.scores);
+  renderDirectory();
+  document.getElementById('entrySection').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function closeEntry() {
+  selectedIndex = null; activeMonth = null;
+  document.getElementById('entrySection').style.display = 'none';
+  document.getElementById('logForm').style.display = 'none';
+  renderDirectory();
+}
+
+function openLogForm(monthIndex) {
+  const emp = employees[selectedIndex];
+  activeMonth = monthIndex;
+  const existing = emp.logs[monthIndex] || {};
+  document.getElementById('logFormTitle').innerText = 'Logging: ' + MONTHS_FULL[monthIndex];
+  document.getElementById('monthScore').value = emp.scores[monthIndex] || '';
+  document.getElementById('fieldAchievements').value = existing.achievements || '';
+  document.getElementById('fieldTasks').value = existing.tasks || '';
+  document.getElementById('fieldChallenges').value = existing.challenges || '';
+  document.getElementById('fieldGoals').value = existing.goals || '';
+  document.getElementById('fieldNotes').value = existing.notes || '';
+  document.getElementById('validationMsg').style.display = 'none';
+  document.getElementById('logForm').style.display = 'block';
+  updateScoreGrid(emp.scores, emp.logs);
+  document.getElementById('logForm').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function closeLogForm() {
+  activeMonth = null;
+  document.getElementById('logForm').style.display = 'none';
+  const emp = employees[selectedIndex];
+  if (emp) updateScoreGrid(emp.scores, emp.logs);
+}
+
+function saveMonthlyData() {
+  const score = parseInt(document.getElementById('monthScore').value);
+  const achievements = document.getElementById('fieldAchievements').value.trim();
+  const tasks = document.getElementById('fieldTasks').value.trim();
+  const challenges = document.getElementById('fieldChallenges').value.trim();
+  const goals = document.getElementById('fieldGoals').value.trim();
+  const notes = document.getElementById('fieldNotes').value.trim();
+  const vm = document.getElementById('validationMsg');
+
+  if (isNaN(score) || score < 0 || score > 100 || !achievements || !tasks) {
+    vm.style.display = 'block'; return;
+  }
+  vm.style.display = 'none';
+
+  const emp = employees[selectedIndex];
+  emp.scores[activeMonth] = score;
+  emp.logs[activeMonth] = { achievements, tasks, challenges, goals, notes, savedAt: new Date().toISOString() };
+  save();
+  updateMetrics(emp.scores);
+  updateChart(emp.scores);
+  updateScoreGrid(emp.scores, emp.logs);
+  renderActivityLog(emp.logs, emp.scores);
+  renderDirectory();
+  closeLogForm();
+}
+
+function editLog(monthIndex) { openLogForm(monthIndex); }
+
+function deleteLog(monthIndex) {
+  if (!confirm('Remove the log entry for ' + MONTHS_FULL[monthIndex] + '?')) return;
+  const emp = employees[selectedIndex];
+  emp.scores[monthIndex] = 0;
+  delete emp.logs[monthIndex];
+  save();
+  updateMetrics(emp.scores);
+  updateChart(emp.scores);
+  updateScoreGrid(emp.scores, emp.logs);
+  renderActivityLog(emp.logs, emp.scores);
+  renderDirectory();
+}
+
+function clearScores() {
+  if (!confirm('Clear ALL scores and activity logs for this employee?')) return;
+  employees[selectedIndex].scores = new Array(12).fill(0);
+  employees[selectedIndex].logs = {};
+  save();
+  updateMetrics(employees[selectedIndex].scores);
+  updateChart(employees[selectedIndex].scores);
+  updateScoreGrid(employees[selectedIndex].scores, {});
+  renderActivityLog({}, []);
+  renderDirectory();
+  closeLogForm();
+}
+
+function deleteEmployee(index, e) {
+  e.stopPropagation();
+  if (!confirm('Remove ' + employees[index].name + '?')) return;
+  if (selectedIndex === index) closeEntry();
+  else if (selectedIndex > index) selectedIndex--;
+  employees.splice(index, 1);
+  save(); renderDirectory();
+}
+
+function updateMetrics(scores) {
+  const filled = scores.filter(s=>s>0);
+  const avg = filled.length ? Math.round(filled.reduce((a,b)=>a+b,0)/filled.length) : null;
+  const peak = filled.length ? Math.max(...filled) : null;
+  const peakIdx = peak !== null ? scores.lastIndexOf(peak) : -1;
+
+  document.getElementById('m-avg').innerText = avg !== null ? avg + '%' : '—';
+  document.getElementById('m-avg-sub').innerText = filled.length ? 'across ' + filled.length + ' months' : 'no data yet';
+  document.getElementById('m-peak').innerText = peak !== null ? peak + '%' : '—';
+  document.getElementById('m-peak-sub').innerText = peakIdx >= 0 ? MONTHS_FULL[peakIdx] : 'highest recorded';
+
+  const trend = document.getElementById('m-trend');
+  const trendSub = document.getElementById('m-trend-sub');
+  const last3 = scores.slice(-3).filter(s=>s>0);
+  const prior3 = scores.slice(-6,-3).filter(s=>s>0);
+  if (last3.length && prior3.length) {
+    const diff = Math.round(last3.reduce((a,b)=>a+b,0)/last3.length - prior3.reduce((a,b)=>a+b,0)/prior3.length);
+    trend.className = 'metric-val ' + (diff>0?'trend-up':diff<0?'trend-down':'trend-flat');
+    trend.innerText = (diff>0?'+':'') + diff + '%';
+    trendSub.innerText = diff>0?'improving':diff<0?'declining':'stable';
+  } else {
+    trend.className = 'metric-val trend-flat';
+    trend.innerText = '—';
+    trendSub.innerText = 'not enough data';
+  }
+}
+
+function updateScoreGrid(scores, logs) {
+  document.getElementById('scoreGrid').innerHTML = MONTHS.map((mo, i) => {
+    const sc = scores[i];
+    const hasLog = logs && logs[i];
+    const isSelected = activeMonth === i;
+    const color = getScoreColor(sc);
+    return `<div class="score-cell ${hasLog?'has-log':''} ${isSelected?'selected-month':''}" onclick="openLogForm(${i})" title="${hasLog?'Edit log for '+MONTHS_FULL[i]:'Add log for '+MONTHS_FULL[i]}">
+      <div class="mo">${mo}</div>
+      <div class="sc" style="color:${color}">${sc > 0 ? sc+'%' : '+'}</div>
+      ${hasLog ? '<div class="dot"></div>' : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderActivityLog(logs, scores) {
+  const container = document.getElementById('activityLogList');
+  const entries = Object.keys(logs).map(k=>parseInt(k)).sort((a,b)=>b-a);
+  if (!entries.length) {
+    container.innerHTML = '<div class="empty-state" style="padding:1.25rem 0;"><p>No activity logs yet. Click any month above to start logging.</p></div>';
+    return;
+  }
+  container.innerHTML = entries.map(i => {
+    const log = logs[i];
+    const sc = scores[i];
+    const color = getScoreColor(sc);
+    const date = log.savedAt ? new Date(log.savedAt).toLocaleDateString('en-ZM',{day:'numeric',month:'short',year:'numeric'}) : '';
+    return `<div class="log-entry">
+      <div class="log-entry-header">
+        <div>
+          <div class="log-entry-month">${MONTHS_FULL[i]}</div>
+          ${date ? `<div class="log-entry-date">Logged ${date}</div>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:0.75rem;flex-shrink:0;">
+          <div class="log-entry-score" style="color:${color}">${sc}%</div>
+          <div class="log-entry-actions">
+            <button class="btn-icon edit" onclick="editLog(${i})">Edit</button>
+            <button class="btn-icon" onclick="deleteLog(${i})">Delete</button>
+          </div>
+        </div>
+      </div>
+      <div class="log-section">
+        <div class="log-section-label">Key Achievements</div>
+        <div class="log-section-content">${escHtml(log.achievements)}</div>
+      </div>
+      <div class="log-section">
+        <div class="log-section-label">Tasks Completed</div>
+        <div class="log-section-content">${escHtml(log.tasks)}</div>
+      </div>
+      ${log.challenges ? `<div class="log-section"><div class="log-section-label">Challenges Faced</div><div class="log-section-content">${escHtml(log.challenges)}</div></div>` : ''}
+      ${log.goals ? `<div class="log-section"><div class="log-section-label">Goals for Next Month</div><div class="log-section-content">${escHtml(log.goals)}</div></div>` : ''}
+      ${log.notes ? `<div class="log-section"><div class="log-section-label">Supervisor Notes</div><div class="log-section-content">${escHtml(log.notes)}</div></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function updateChart(dataPoints) {
+  const ctx = document.getElementById('performanceChart').getContext('2d');
+  if (myChart) myChart.destroy();
+  const colors = dataPoints.map(v => v>=80?'#10b981':v>=60?'#f59e0b':v>0?'#ef4444':'#334155');
+  myChart = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: MONTHS,
+      datasets: [
+        { type:'line', label:'KPI Trend', data:dataPoints.map(v=>v||null), borderColor:'#3b82f6', borderWidth:2, pointBackgroundColor:'#3b82f6', pointRadius:4, tension:0.4, fill:false, order:1 },
+        { type:'bar', label:'Monthly Score', data:dataPoints, backgroundColor:colors.map(c=>c+'55'), borderColor:colors, borderWidth:1, borderRadius:4, order:2 }
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      interaction:{ mode:'index', intersect:false },
+      plugins: {
+        legend:{ labels:{ color:'#64748b', font:{ family:'DM Mono', size:11 } } },
+        tooltip:{ backgroundColor:'#0d1420', borderColor:'#1e2d47', borderWidth:1, titleColor:'#e2e8f0', bodyColor:'#94a3b8',
+          callbacks:{ label: ctx => ' '+ctx.dataset.label+': '+(ctx.parsed.y!==null?ctx.parsed.y+'%':'no data') } }
+      },
+      scales: {
+        y:{ beginAtZero:true, max:100, grid:{ color:'#1e2d47' }, ticks:{ color:'#64748b', font:{ family:'DM Mono', size:11 }, callback:v=>v+'%' } },
+        x:{ grid:{ display:false }, ticks:{ color:'#64748b', font:{ family:'DM Mono', size:11 } } }
+      }
+    }
+  });
+}
+
+function renderDirectory() {
+  const total = employees.length;
+  document.getElementById('sidebar-count').innerText = total;
+  document.getElementById('emp-count-badge').innerText = total + ' member' + (total!==1?'s':'');
+  if (!total) {
+    document.getElementById('directoryContent').innerHTML = '<div class="empty-state"><p>No employees registered yet. Add one above to get started.</p></div>';
+    return;
+  }
+  const rows = employees.map((emp, i) => {
+    const filled = emp.scores.filter(s=>s>0);
+    const avgVal = filled.length ? Math.round(filled.reduce((a,b)=>a+b,0)/filled.length) : 0;
+    const logCount = Object.keys(emp.logs||{}).length;
+    const statusClass = !filled.length?'status-none':avgVal>=70?'status-active':'status-warn';
+    const statusText = !filled.length?'No logs':avgVal>=70?'On Track':'Needs Review';
+    const isActive = selectedIndex === i;
+    return `<tr class="${isActive?'active-row':''}">
+      <td><div class="emp-name"><div class="emp-avatar">${getInitials(emp.name)}</div><div>
+        <div>${emp.name}</div>
+        <div style="font-size:0.72rem;color:var(--muted);font-family:'DM Mono',monospace;">${emp.title} · ${emp.year}</div>
+      </div></div></td>
+      <td style="color:var(--muted);font-size:0.85rem;">${emp.dept}</td>
+      <td><span class="status-pill ${statusClass}">${statusText}</span></td>
+      <td style="font-family:'DM Mono',monospace;font-size:0.85rem;color:${getScoreColor(avgVal)}">${filled.length?avgVal+'%':'—'}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:0.8rem;color:var(--muted);">${logCount}/12</td>
+      <td style="display:flex;gap:0.5rem;align-items:center;">
+        <button class="btn btn-primary btn-sm" onclick="selectEmployee(${i})">View</button>
+        <button class="btn btn-danger" onclick="deleteEmployee(${i},event)">Remove</button>
+      </td>
+    </tr>`;
+  }).join('');
+  document.getElementById('directoryContent').innerHTML = `
+    <table class="emp-table">
+      <thead><tr><th>Employee</th><th>Department</th><th>Status</th><th>Avg Score</th><th>Logs Filed</th><th>Actions</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+const now = new Date();
+document.getElementById('current-period').innerText = now.toLocaleDateString('en-ZM',{month:'long',year:'numeric'});
+document.getElementById('year-badge').innerText = 'FY ' + now.getFullYear();
+renderDirectory();
+</script>
+</body>
+</html>
